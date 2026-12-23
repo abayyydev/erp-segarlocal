@@ -199,15 +199,10 @@ export function printSegarLokalInvoice(data: PrintableInvoiceData): boolean {
     .logo-wrap {
       width: 96px;
       height: 96px;
-      border-radius: 999px;
-      border: 3px solid #E2D56B;
-      background: #FBF9EA;
       display: flex;
       align-items: center;
       justify-content: center;
-      overflow: hidden;
       flex-shrink: 0;
-      padding: 8px;
     }
     .logo-wrap img {
       width: 100%;
