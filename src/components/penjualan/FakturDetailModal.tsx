@@ -1,17 +1,36 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import GreenSheetModal from '@/components/GreenSheetModal';
 import type { AddPaymentTarget } from '@/components/penjualan/AddPaymentModal';
 import { apiRequest } from '@/lib/api';
 import { getAuthHeaders } from '@/lib/auth';
 import { formatRupiah } from '@/lib/format';
 import {
+  PrintableBankAccount,
+  printSegarLokalInvoice,
+} from '@/lib/printInvoice';
+import {
   formatDateTimeId,
   ORDER_STATUS_META,
   PAYMENT_STATUS_META,
 } from '@/lib/statusBadge';
 import { confirmAction, showErrorAlert, showSuccessToast } from '@/lib/swal';
+
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+const BACKEND_ORIGIN = API_BASE_URL.replace(/\/api\/?$/, '');
+
+interface InvoiceStoreProfile {
+  store_name: string;
+  store_address: string;
+  store_contact_phone: string;
+  store_contact_email: string;
+  store_logo_url: string;
+  invoice_signature_url: string;
+  bank_accounts: PrintableBankAccount[];
+}
 
 interface OrderDetail {
   id: number;
@@ -76,6 +95,7 @@ export default function FakturDetailModal({
   onAddPayment,
 }: FakturDetailModalProps) {
   const [detail, setDetail] = useState<OrderDetail | null>(null);
+  const [invoiceProfile, setInvoiceProfile] = useState<InvoiceStoreProfile | null>(null);
   const [loadedOrderId, setLoadedOrderId] = useState<number | null>(null);
   const [updating, setUpdating] = useState(false);
 
@@ -84,12 +104,18 @@ export default function FakturDetailModal({
   useEffect(() => {
     if (!orderId) return;
     let cancelled = false;
-    apiRequest<OrderDetail>(`/admin/orders/${orderId}`, {
-      headers: getAuthHeaders(),
-    })
-      .then((res) => {
+    Promise.all([
+      apiRequest<OrderDetail>(`/admin/orders/${orderId}`, {
+        headers: getAuthHeaders(),
+      }),
+      apiRequest<InvoiceStoreProfile>('/admin/settings/invoice-profile', {
+        headers: getAuthHeaders(),
+      }).catch(() => ({ data: undefined })),
+    ])
+      .then(([res, profileRes]) => {
         if (!cancelled) {
           setDetail(res.data || null);
+          if (profileRes.data) setInvoiceProfile(profileRes.data);
           setLoadedOrderId(orderId);
         }
       })
@@ -107,6 +133,55 @@ export default function FakturDetailModal({
       cancelled = true;
     };
   }, [orderId, onClose]);
+
+  function handlePrintSavedInvoice() {
+    if (!detail) return;
+    const ok = printSegarLokalInvoice({
+      invoiceNumber: detail.order_number,
+      invoiceDate: detail.invoice_date || detail.created_at,
+      poNumber: detail.order_type || '-',
+      billToName: detail.customer_name,
+      billToAddress: detail.address_snapshot?.address_line || '',
+      billToRegional:
+        detail.address_snapshot?.regional ||
+        [detail.address_snapshot?.city, detail.address_snapshot?.province]
+          .filter(Boolean)
+          .join(', '),
+      items: detail.items.map((it) => ({
+        description: it.product_name_snapshot,
+        qty: it.quantity,
+        unit: 'KGM',
+        price: it.unit_price_snapshot,
+        amount: it.line_subtotal,
+      })),
+      subtotal: detail.subtotal,
+      discount: detail.discount_total,
+      shippingCost: detail.shipping_cost,
+      otherFee: detail.other_fee,
+      total: detail.grand_total,
+      paidAmount: detail.paid_amount,
+      balanceDue: detail.remaining_amount,
+      termOfPayment: detail.term_of_payment || undefined,
+      notes: detail.customer_note || undefined,
+      storeName: invoiceProfile?.store_name || undefined,
+      storeAddress: invoiceProfile?.store_address || undefined,
+      storePhone: invoiceProfile?.store_contact_phone || undefined,
+      storeEmail: invoiceProfile?.store_contact_email || undefined,
+      logoUrl: invoiceProfile?.store_logo_url
+        ? `${BACKEND_ORIGIN}${invoiceProfile.store_logo_url}`
+        : undefined,
+      signatureUrl: invoiceProfile?.invoice_signature_url
+        ? `${BACKEND_ORIGIN}${invoiceProfile.invoice_signature_url}`
+        : undefined,
+      banks: invoiceProfile?.bank_accounts || [],
+    });
+    if (!ok) {
+      showErrorAlert(
+        'Popup Diblokir Browser',
+        'Izinkan popup pada browser Anda untuk membuka pratinjau cetak invoice.'
+      );
+    }
+  }
 
   async function handleStatusChange(nextStatus: string) {
     if (!detail) return;
@@ -285,26 +360,50 @@ export default function FakturDetailModal({
             )}
           </div>
 
-          {onAddPayment &&
-            detail.order_status !== 'cancelled' &&
-            detail.remaining_amount > 0 && (
-              <button
-                type="button"
-                onClick={() =>
-                  onAddPayment({
-                    id: detail.id,
-                    order_number: detail.order_number,
-                    customer_name: detail.customer_name,
-                    grand_total: detail.grand_total,
-                    paid_amount: detail.paid_amount,
-                    remaining_amount: detail.remaining_amount,
-                  })
-                }
-                className="min-h-[44px] w-full rounded-xl bg-[#2E7D32] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#246628]"
+          <div className="flex flex-col gap-2 sm:flex-row">
+            {!['completed', 'cancelled'].includes(detail.order_status) && (
+              <Link
+                href={`/penjualan/faktur/${detail.id}/edit`}
+                onClick={onClose}
+                className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-xl border border-[#E3ECE4] bg-white px-4 py-2.5 text-sm font-bold text-[#18261B] hover:bg-[#F7FAF7]"
               >
-                + Add Payment (Catat Pembayaran TOP)
-              </button>
+                Edit Faktur
+              </Link>
             )}
+            <button
+              type="button"
+              onClick={handlePrintSavedInvoice}
+              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-[#2E7D32] bg-[#EDF7EE] px-4 py-2.5 text-sm font-bold text-[#2E7D32] hover:bg-[#DCEFD9]"
+            >
+              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <polyline points="6 9 6 2 18 2 18 9" />
+                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                <rect x="6" y="14" width="12" height="8" />
+              </svg>
+              Cetak Invoice
+            </button>
+
+            {onAddPayment &&
+              detail.order_status !== 'cancelled' &&
+              detail.remaining_amount > 0 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onAddPayment({
+                      id: detail.id,
+                      order_number: detail.order_number,
+                      customer_name: detail.customer_name,
+                      grand_total: detail.grand_total,
+                      paid_amount: detail.paid_amount,
+                      remaining_amount: detail.remaining_amount,
+                    })
+                  }
+                  className="min-h-[44px] flex-1 rounded-xl bg-[#2E7D32] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#246628]"
+                >
+                  + Add Payment (TOP)
+                </button>
+              )}
+          </div>
 
           {/* Status Actions */}
           {detail.allowed_next_statuses.length > 0 && (

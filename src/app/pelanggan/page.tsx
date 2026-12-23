@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import AdminShell from '@/components/AdminShell';
+import TablePagination from '@/components/TablePagination';
 import { apiRequest } from '@/lib/api';
 import { getAuthHeaders } from '@/lib/auth';
 import { formatRupiah } from '@/lib/format';
@@ -41,7 +42,7 @@ export default function PelangganPage() {
   const [items, setItems] = useState<CustomerRow[]>([]);
   const [meta, setMeta] = useState<PaginationMeta>({
     page: 1,
-    limit: 15,
+    limit: 10,
     total: 0,
     total_pages: 1,
   });
@@ -57,7 +58,7 @@ export default function PelangganPage() {
     let cancelled = false;
     const params = new URLSearchParams();
     params.set('page', String(page));
-    params.set('limit', '15');
+    params.set('limit', '10');
     if (search.trim()) params.set('q', search.trim());
 
     apiRequest<CustomerRow[]>(`/admin/customers?${params.toString()}`, {
@@ -354,31 +355,14 @@ export default function PelangganPage() {
             </div>
 
             {/* Pagination */}
-            {meta.total_pages > 1 && (
-              <div className="flex items-center justify-between rounded-2xl border border-[#E3ECE4] bg-white px-4 py-3 text-xs">
-                <span className="text-[#5A6D5E]">
-                  Halaman <strong>{meta.page}</strong> dari {meta.total_pages} ({meta.total} mitra)
-                </span>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    disabled={page <= 1}
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    className="min-h-[36px] rounded-xl border border-[#E3ECE4] px-3 font-semibold text-[#18261B] disabled:opacity-40"
-                  >
-                    Sebelumnya
-                  </button>
-                  <button
-                    type="button"
-                    disabled={page >= meta.total_pages}
-                    onClick={() => setPage((p) => p + 1)}
-                    className="min-h-[36px] rounded-xl bg-[#2E7D32] px-3 font-semibold text-white disabled:opacity-40"
-                  >
-                    Berikutnya
-                  </button>
-                </div>
-              </div>
-            )}
+            <TablePagination
+              page={meta.page}
+              totalPages={meta.total_pages}
+              total={meta.total}
+              limit={meta.limit}
+              onPageChange={setPage}
+              itemLabel="mitra"
+            />
           </>
         )}
       </div>

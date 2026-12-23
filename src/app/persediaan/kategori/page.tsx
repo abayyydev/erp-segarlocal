@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import AdminShell from '@/components/AdminShell';
 import GreenSheetModal from '@/components/GreenSheetModal';
+import TablePagination from '@/components/TablePagination';
 import { apiRequest } from '@/lib/api';
 import { getAuthHeaders } from '@/lib/auth';
 import { confirmAction, showErrorAlert, showSuccessToast } from '@/lib/swal';
@@ -20,8 +21,10 @@ interface CategoryRow {
 export default function PersediaanKategoriPage() {
   const [items, setItems] = useState<CategoryRow[]>([]);
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
   const [reloadKey, setReloadKey] = useState(0);
   const [loadedKey, setLoadedKey] = useState(-1);
+  const pageSize = 10;
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<CategoryRow | null>(null);
@@ -67,6 +70,10 @@ export default function PersediaanKategoriPage() {
         (c.description || '').toLowerCase().includes(kw)
     );
   }, [items, search]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const paginated = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   function openCreate() {
     setEditing(null);
@@ -178,7 +185,10 @@ export default function PersediaanKategoriPage() {
           <input
             type="search"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
             placeholder="Cari nama kategori..."
             className="min-h-[42px] w-full rounded-xl border border-[#E3ECE4] bg-white px-3.5 text-sm text-[#18261B] placeholder:text-[#9AA99D] focus:border-[#2E7D32] focus:outline-none sm:max-w-md"
           />
@@ -220,7 +230,7 @@ export default function PersediaanKategoriPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#EDF2EE]">
-                    {filtered.map((c) => (
+                    {paginated.map((c) => (
                       <tr key={c.id} className="hover:bg-[#F7FAF7]">
                         <td className="px-4 py-3.5">
                           <p className="font-semibold text-[#18261B]">{c.name}</p>
@@ -281,7 +291,7 @@ export default function PersediaanKategoriPage() {
 
             {/* Native Mobile Card List */}
             <div className="space-y-3 md:hidden">
-              {filtered.map((c) => (
+              {paginated.map((c) => (
                 <div
                   key={c.id}
                   className="rounded-2xl border border-[#E3ECE4] bg-white p-4 shadow-xs"
@@ -338,6 +348,14 @@ export default function PersediaanKategoriPage() {
                 </div>
               ))}
             </div>
+            <TablePagination
+              page={safePage}
+              totalPages={totalPages}
+              total={filtered.length}
+              limit={pageSize}
+              onPageChange={setPage}
+              itemLabel="kategori"
+            />
           </>
         )}
       </div>

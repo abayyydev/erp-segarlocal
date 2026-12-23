@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import AdminShell from '@/components/AdminShell';
 import GreenSheetModal from '@/components/GreenSheetModal';
+import TablePagination from '@/components/TablePagination';
 import { apiRequest } from '@/lib/api';
 import { getAuthHeaders } from '@/lib/auth';
 import { formatDateTimeId } from '@/lib/statusBadge';
@@ -95,7 +96,9 @@ export default function StockModulePage({ mode }: { mode: StockMode }) {
 
   const [products, setProducts] = useState<InventoryProduct[]>([]);
   const [movements, setMovements] = useState<MovementRow[]>([]);
+  const [meta, setMeta] = useState({ page: 1, limit: 10, total: 0, total_pages: 1 });
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
   const [reloadKey, setReloadKey] = useState(0);
   const [loadedKey, setLoadedKey] = useState('');
 
@@ -109,14 +112,15 @@ export default function StockModulePage({ mode }: { mode: StockMode }) {
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const queryKey = `${mode}|${search}|${reloadKey}`;
+  const queryKey = `${mode}|${search}|${page}|${reloadKey}`;
   const loading = loadedKey !== queryKey;
 
   useEffect(() => {
     let cancelled = false;
     const params = new URLSearchParams();
     params.set('type', mode);
-    params.set('limit', '30');
+    params.set('page', String(page));
+    params.set('limit', '10');
     if (search.trim()) params.set('q', search.trim());
 
     Promise.all([
@@ -131,6 +135,16 @@ export default function StockModulePage({ mode }: { mode: StockMode }) {
         if (cancelled) return;
         setProducts(invRes.data || []);
         setMovements(movRes.data || []);
+        if (movRes.meta) {
+          setMeta(
+            movRes.meta as unknown as {
+              page: number;
+              limit: number;
+              total: number;
+              total_pages: number;
+            }
+          );
+        }
         setLoadedKey(queryKey);
       })
       .catch((err) => {
@@ -145,7 +159,7 @@ export default function StockModulePage({ mode }: { mode: StockMode }) {
     return () => {
       cancelled = true;
     };
-  }, [mode, search, reloadKey, queryKey, cfg.title]);
+  }, [mode, search, page, reloadKey, queryKey, cfg.title]);
 
   const selectedProduct = useMemo(
     () => products.find((p) => String(p.id) === productId) || null,
@@ -279,7 +293,7 @@ export default function StockModulePage({ mode }: { mode: StockMode }) {
               Riwayat {cfg.title}
             </p>
             <p className="mt-1 font-heading text-lg font-bold text-[#18261B]">
-              {movements.length} mutasi
+              {meta.total} mutasi
             </p>
           </div>
         </div>
@@ -289,7 +303,10 @@ export default function StockModulePage({ mode }: { mode: StockMode }) {
           <input
             type="search"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
             placeholder="Cari produk, SKU, no. referensi, atau catatan..."
             className="min-h-[42px] w-full rounded-xl border border-[#E3ECE4] bg-white px-3.5 text-sm text-[#18261B] placeholder:text-[#9AA99D] focus:border-[#2E7D32] focus:outline-none sm:max-w-md"
           />
@@ -430,6 +447,14 @@ export default function StockModulePage({ mode }: { mode: StockMode }) {
                 );
               })}
             </div>
+            <TablePagination
+              page={meta.page}
+              totalPages={meta.total_pages}
+              total={meta.total}
+              limit={meta.limit}
+              onPageChange={setPage}
+              itemLabel="mutasi"
+            />
           </>
         )}
       </div>

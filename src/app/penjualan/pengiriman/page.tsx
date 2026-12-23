@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import AdminShell from '@/components/AdminShell';
 import GreenSheetModal from '@/components/GreenSheetModal';
+import TablePagination from '@/components/TablePagination';
 import { apiRequest } from '@/lib/api';
 import { getAuthHeaders } from '@/lib/auth';
 import { formatRupiah } from '@/lib/format';
@@ -37,8 +38,10 @@ const NEXT_SHIPPING_STATUS: Record<string, string[]> = {
 
 export default function PengirimanPage() {
   const [items, setItems] = useState<ShipmentRow[]>([]);
+  const [meta, setMeta] = useState({ page: 1, limit: 10, total: 0, total_pages: 1 });
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [page, setPage] = useState(1);
   const [reloadKey, setReloadKey] = useState(0);
   const [loadedKey, setLoadedKey] = useState('');
 
@@ -50,13 +53,14 @@ export default function PengirimanPage() {
   const [shippingNotes, setShippingNotes] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const queryKey = `${search}|${statusFilter}|${reloadKey}`;
+  const queryKey = `${search}|${statusFilter}|${page}|${reloadKey}`;
   const loading = loadedKey !== queryKey;
 
   useEffect(() => {
     let cancelled = false;
     const params = new URLSearchParams();
-    params.set('limit', '30');
+    params.set('page', String(page));
+    params.set('limit', '10');
     if (search.trim()) params.set('q', search.trim());
     if (statusFilter) params.set('status', statusFilter);
 
@@ -66,6 +70,16 @@ export default function PengirimanPage() {
       .then((res) => {
         if (cancelled) return;
         setItems(res.data || []);
+        if (res.meta) {
+          setMeta(
+            res.meta as unknown as {
+              page: number;
+              limit: number;
+              total: number;
+              total_pages: number;
+            }
+          );
+        }
         setLoadedKey(queryKey);
       })
       .catch((err) => {
@@ -80,7 +94,7 @@ export default function PengirimanPage() {
     return () => {
       cancelled = true;
     };
-  }, [search, statusFilter, reloadKey, queryKey]);
+  }, [search, statusFilter, page, reloadKey, queryKey]);
 
   function openShipmentModal(row: ShipmentRow) {
     const allowed = NEXT_SHIPPING_STATUS[row.order_status] || [];
@@ -137,13 +151,19 @@ export default function PengirimanPage() {
           <input
             type="search"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
             placeholder="Cari no. faktur, pelanggan, atau resi..."
             className="min-h-[42px] rounded-xl border border-[#E3ECE4] bg-white px-3.5 text-sm text-[#18261B] placeholder:text-[#9AA99D] focus:border-[#2E7D32] focus:outline-none"
           />
           <select
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setPage(1);
+            }}
             className="min-h-[42px] rounded-xl border border-[#E3ECE4] bg-white px-3 text-sm text-[#18261B] focus:border-[#2E7D32] focus:outline-none"
           >
             <option value="">Semua Status Pengiriman</option>
@@ -302,6 +322,14 @@ export default function PengirimanPage() {
                 );
               })}
             </div>
+            <TablePagination
+              page={meta.page}
+              totalPages={meta.total_pages}
+              total={meta.total}
+              limit={meta.limit}
+              onPageChange={setPage}
+              itemLabel="pengiriman"
+            />
           </>
         )}
       </div>

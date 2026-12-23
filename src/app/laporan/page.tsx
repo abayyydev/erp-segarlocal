@@ -3,6 +3,7 @@
 import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
 import AdminShell from '@/components/AdminShell';
+import TablePagination from '@/components/TablePagination';
 import type { SalesPoint } from '@/components/dashboard/SalesOverviewChart';
 import { apiRequest } from '@/lib/api';
 import { getAuthHeaders } from '@/lib/auth';
@@ -62,6 +63,8 @@ export default function LaporanPage() {
   const [chartType, setChartType] = useState<'bar' | 'line'>('bar');
   const [report, setReport] = useState<SalesReportData | null>(null);
   const [loadedKey, setLoadedKey] = useState('');
+  const [txPage, setTxPage] = useState(1);
+  const txPageSize = 10;
 
   const queryKey =
     period === 'custom' ? `custom|${startDate}|${endDate}` : `${period}||`;
@@ -123,6 +126,14 @@ export default function LaporanPage() {
     URL.revokeObjectURL(url);
     showSuccessToast('Laporan CSV berhasil diunduh');
   }
+
+  const allTx = report?.transactions || [];
+  const txTotalPages = Math.max(1, Math.ceil(allTx.length / txPageSize));
+  const safeTxPage = Math.min(txPage, txTotalPages);
+  const paginatedTx = allTx.slice(
+    (safeTxPage - 1) * txPageSize,
+    safeTxPage * txPageSize
+  );
 
   return (
     <AdminShell title="Laporan" requiredPermission="reports.view">
@@ -368,7 +379,7 @@ export default function LaporanPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#EDF2EE]">
-                    {report.transactions.map((t) => (
+                    {paginatedTx.map((t) => (
                       <tr key={t.id} className="hover:bg-[#F7FAF7]">
                         <td className="py-2.5 pr-4 font-mono text-xs font-bold text-[#2E7D32]">
                           {t.order_number}
@@ -392,7 +403,7 @@ export default function LaporanPage() {
               </div>
 
               <div className="mt-3 space-y-2.5 md:hidden">
-                {report.transactions.map((t) => (
+                {paginatedTx.map((t) => (
                   <div
                     key={t.id}
                     className="rounded-xl border border-[#E3ECE4] bg-[#F7FAF7] p-3"
@@ -413,6 +424,16 @@ export default function LaporanPage() {
                     </p>
                   </div>
                 ))}
+              </div>
+              <div className="mt-4">
+                <TablePagination
+                  page={safeTxPage}
+                  totalPages={txTotalPages}
+                  total={allTx.length}
+                  limit={txPageSize}
+                  onPageChange={setTxPage}
+                  itemLabel="transaksi"
+                />
               </div>
             </>
           )}

@@ -13,8 +13,13 @@ const API_BASE_URL =
 const BACKEND_ORIGIN = API_BASE_URL.replace(/\/api\/?$/, '');
 
 interface RegionItem {
-  code: string;
+  code?: string;
+  id?: string;
   name: string;
+}
+
+function getRegionCode(item: RegionItem): string {
+  return String(item.code ?? item.id ?? '').trim();
 }
 
 interface CustomerDetail {
@@ -496,7 +501,7 @@ export default function CustomerFormPage({
                     value={provinceCode}
                     onChange={(e) => {
                       const code = e.target.value;
-                      const item = provinces.find((p) => p.code === code);
+                      const item = provinces.find((p) => getRegionCode(p) === code);
                       setProvinceCode(code);
                       setProvinceName(item?.name || '');
                       setRegencyCode('');
@@ -512,11 +517,14 @@ export default function CustomerFormPage({
                     className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#E3ECE4] bg-white px-3.5 text-sm text-[#18261B] focus:border-[#2E7D32] focus:outline-none"
                   >
                     <option value="">-- Pilih Provinsi --</option>
-                    {provinces.map((p) => (
-                      <option key={p.code} value={p.code}>
-                        {p.name}
-                      </option>
-                    ))}
+                    {provinces.map((p) => {
+                      const code = getRegionCode(p);
+                      return (
+                        <option key={code || p.name} value={code}>
+                          {p.name}
+                        </option>
+                      );
+                    })}
                   </select>
                 </div>
 
@@ -529,7 +537,7 @@ export default function CustomerFormPage({
                     disabled={!provinceCode}
                     onChange={(e) => {
                       const code = e.target.value;
-                      const item = regencies.find((r) => r.code === code);
+                      const item = regencies.find((r) => getRegionCode(r) === code);
                       setRegencyCode(code);
                       setCityName(item?.name || '');
                       setDistrictCode('');
@@ -542,11 +550,14 @@ export default function CustomerFormPage({
                     className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#E3ECE4] bg-white px-3.5 text-sm text-[#18261B] focus:border-[#2E7D32] focus:outline-none disabled:bg-[#F7FAF7]"
                   >
                     <option value="">-- Pilih Kota / Kabupaten --</option>
-                    {regencies.map((r) => (
-                      <option key={r.code} value={r.code}>
-                        {r.name}
-                      </option>
-                    ))}
+                    {regencies.map((r) => {
+                      const code = getRegionCode(r);
+                      return (
+                        <option key={code || r.name} value={code}>
+                          {r.name}
+                        </option>
+                      );
+                    })}
                   </select>
                 </div>
 
@@ -559,7 +570,7 @@ export default function CustomerFormPage({
                     disabled={!regencyCode}
                     onChange={(e) => {
                       const code = e.target.value;
-                      const item = districts.find((d) => d.code === code);
+                      const item = districts.find((d) => getRegionCode(d) === code);
                       setDistrictCode(code);
                       setDistrictName(item?.name || '');
                       setVillageCode('');
@@ -569,11 +580,14 @@ export default function CustomerFormPage({
                     className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#E3ECE4] bg-white px-3.5 text-sm text-[#18261B] focus:border-[#2E7D32] focus:outline-none disabled:bg-[#F7FAF7]"
                   >
                     <option value="">-- Pilih Kecamatan --</option>
-                    {districts.map((d) => (
-                      <option key={d.code} value={d.code}>
-                        {d.name}
-                      </option>
-                    ))}
+                    {districts.map((d) => {
+                      const code = getRegionCode(d);
+                      return (
+                        <option key={code || d.name} value={code}>
+                          {d.name}
+                        </option>
+                      );
+                    })}
                   </select>
                 </div>
 
@@ -586,18 +600,21 @@ export default function CustomerFormPage({
                     disabled={!districtCode}
                     onChange={(e) => {
                       const code = e.target.value;
-                      const item = villages.find((v) => v.code === code);
+                      const item = villages.find((v) => getRegionCode(v) === code);
                       setVillageCode(code);
                       setVillageName(item?.name || '');
                     }}
                     className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#E3ECE4] bg-white px-3.5 text-sm text-[#18261B] focus:border-[#2E7D32] focus:outline-none disabled:bg-[#F7FAF7]"
                   >
                     <option value="">-- Pilih Kelurahan --</option>
-                    {villages.map((v) => (
-                      <option key={v.code} value={v.code}>
-                        {v.name}
-                      </option>
-                    ))}
+                    {villages.map((v) => {
+                      const code = getRegionCode(v);
+                      return (
+                        <option key={code || v.name} value={code}>
+                          {v.name}
+                        </option>
+                      );
+                    })}
                   </select>
                 </div>
 

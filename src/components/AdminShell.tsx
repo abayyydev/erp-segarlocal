@@ -1,12 +1,15 @@
 'use client';
 
 import { ReactNode, useEffect, useMemo, useState } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { apiRequest } from '@/lib/api';
 import { AuthPayload, fetchMe, getAuthHeaders, logoutSession } from '@/lib/auth';
 import { confirmAction, showSuccessToast } from '@/lib/swal';
+
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+const BACKEND_ORIGIN = API_BASE_URL.replace(/\/api\/?$/, '');
 
 export interface ShellBadges {
   pending_invoices: number;
@@ -285,8 +288,28 @@ export default function AdminShell({
     pending_shipments: 0,
     pending_payments: 0,
   });
+  const [storeLogoUrl, setStoreLogoUrl] = useState('/segar-lokal.jpeg');
+  const [storeName, setStoreName] = useState('SegarLokal.id');
 
   const badges = externalBadges ?? fetchedBadges;
+
+  useEffect(() => {
+    let cancelled = false;
+    apiRequest<{ store_name?: string; store_logo_url?: string }>('/store/branding')
+      .then((res) => {
+        if (cancelled) return;
+        if (res.data?.store_name) setStoreName(res.data.store_name);
+        if (res.data?.store_logo_url) {
+          setStoreLogoUrl(`${BACKEND_ORIGIN}${res.data.store_logo_url}`);
+        }
+      })
+      .catch(() => {
+        // Fallback to default local logo
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname]);
 
   useEffect(() => {
     let cancelled = false;
@@ -369,12 +392,10 @@ export default function AdminShell({
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#F7FAF7] px-4">
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-[#E3ECE4] bg-white px-8 py-6 shadow-sm">
-          <Image
-            src="/segar-lokal.jpeg"
-            alt="SegarLokal.id"
-            width={120}
-            height={48}
-            priority
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={storeLogoUrl}
+            alt={storeName}
             className="h-12 w-auto object-contain"
           />
           <div className="flex items-center gap-2 text-sm text-[#5A6D5E]">
@@ -394,12 +415,10 @@ export default function AdminShell({
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#F7FAF7] px-4">
         <div className="w-full max-w-md rounded-2xl border border-[#E3ECE4] bg-white p-8 text-center shadow-sm">
-          <Image
-            src="/segar-lokal.jpeg"
-            alt="SegarLokal.id"
-            width={140}
-            height={56}
-            priority
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={storeLogoUrl}
+            alt={storeName}
             className="mx-auto h-14 w-auto object-contain"
           />
           <h1 className="mt-4 font-heading text-lg font-bold text-[#18261B]">
@@ -453,13 +472,11 @@ export default function AdminShell({
           </button>
 
           <Link href="/dashboard" className="flex items-center gap-2.5">
-            <Image
-              src="/segar-lokal.jpeg"
-              alt="SegarLokal.id"
-              width={110}
-              height={40}
-              priority
-              className="h-9 w-auto object-contain md:h-10"
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={storeLogoUrl}
+              alt={storeName}
+              className="h-10 w-auto max-w-[140px] object-contain md:h-11"
             />
           </Link>
 

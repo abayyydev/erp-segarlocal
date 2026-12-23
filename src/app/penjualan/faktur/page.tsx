@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import AdminShell from '@/components/AdminShell';
+import TablePagination from '@/components/TablePagination';
 import type { AddPaymentTarget } from '@/components/penjualan/AddPaymentModal';
 import { apiRequest } from '@/lib/api';
 import { getAuthHeaders } from '@/lib/auth';
@@ -51,7 +52,7 @@ export default function FakturPage() {
   const [items, setItems] = useState<OrderRow[]>([]);
   const [meta, setMeta] = useState<PaginationMeta>({
     page: 1,
-    limit: 15,
+    limit: 10,
     total: 0,
     total_pages: 1,
   });
@@ -72,7 +73,7 @@ export default function FakturPage() {
     let cancelled = false;
     const params = new URLSearchParams();
     params.set('page', String(page));
-    params.set('limit', '15');
+    params.set('limit', '10');
     if (search.trim()) params.set('q', search.trim());
     if (orderStatus) params.set('order_status', orderStatus);
     if (paymentStatus) params.set('payment_status', paymentStatus);
@@ -284,6 +285,14 @@ export default function FakturPage() {
                                   + Add Payment
                                 </button>
                               )}
+                              {!['completed', 'cancelled'].includes(ord.order_status) && (
+                                <Link
+                                  href={`/penjualan/faktur/${ord.id}/edit`}
+                                  className="rounded-xl border border-[#E3ECE4] bg-white px-3 py-1.5 text-xs font-bold text-[#18261B] hover:bg-[#F7FAF7]"
+                                >
+                                  Edit
+                                </Link>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => setDetailId(ord.id)}
@@ -378,6 +387,14 @@ export default function FakturPage() {
                             + Add Payment
                           </button>
                         )}
+                        {!['completed', 'cancelled'].includes(ord.order_status) && (
+                          <Link
+                            href={`/penjualan/faktur/${ord.id}/edit`}
+                            className="inline-flex min-h-[38px] items-center rounded-xl border border-[#E3ECE4] bg-white px-3 text-xs font-bold text-[#18261B]"
+                          >
+                            Edit
+                          </Link>
+                        )}
                         <button
                           type="button"
                           onClick={() => setDetailId(ord.id)}
@@ -393,31 +410,14 @@ export default function FakturPage() {
             </div>
 
             {/* Pagination */}
-            {meta.total_pages > 1 && (
-              <div className="flex items-center justify-between rounded-2xl border border-[#E3ECE4] bg-white px-4 py-3 text-xs">
-                <span className="text-[#5A6D5E]">
-                  Halaman <strong>{meta.page}</strong> dari {meta.total_pages} ({meta.total} data)
-                </span>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    disabled={page <= 1}
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    className="min-h-[36px] rounded-xl border border-[#E3ECE4] px-3 font-semibold text-[#18261B] disabled:opacity-40"
-                  >
-                    Sebelumnya
-                  </button>
-                  <button
-                    type="button"
-                    disabled={page >= meta.total_pages}
-                    onClick={() => setPage((p) => p + 1)}
-                    className="min-h-[36px] rounded-xl bg-[#2E7D32] px-3 font-semibold text-white disabled:opacity-40"
-                  >
-                    Berikutnya
-                  </button>
-                </div>
-              </div>
-            )}
+            <TablePagination
+              page={meta.page}
+              totalPages={meta.total_pages}
+              total={meta.total}
+              limit={meta.limit}
+              onPageChange={setPage}
+              itemLabel="faktur"
+            />
           </>
         )}
       </div>
